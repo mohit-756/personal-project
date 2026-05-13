@@ -1,0 +1,28 @@
+{
+  "users": [
+    {
+      "id": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "username": "mohit",
+      "email": "mohitcheedala@gmail.com",
+      "password": "$2b$10$y1i0gJaZuef2bIb.B/QzvOoQZPKot2T6tdegl7itJTX5jwk02UdzG",
+      "createdAt": "2026-05-13T07:34:11.769Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "2ece83ae-9523-4b0d-b8da-6fd3bf015541",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "flow": "medium",
+      "createdAt": "2026-05-13T07:45:22.534Z"
+    },
+    {
+      "id": "ee23b702-f053-416b-8107-15b78cc5eb1c",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "flow": "medium",
+      "createdAt": "2026-05-13T07:45:46.060Z"
+    }
+  ],
+  "friendships": []
+}

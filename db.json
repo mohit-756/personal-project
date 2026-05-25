@@ -10,20 +10,6 @@
   ],
   "cycles": [
     {
-      "id": "2ece83ae-9523-4b0d-b8da-6fd3bf015541",
-      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
-      "startDate": "2026-05-13",
-      "flow": "medium",
-      "createdAt": "2026-05-13T07:45:22.534Z"
-    },
-    {
-      "id": "ee23b702-f053-416b-8107-15b78cc5eb1c",
-      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
-      "startDate": "2026-05-13",
-      "flow": "medium",
-      "createdAt": "2026-05-13T07:45:46.060Z"
-    },
-    {
       "id": "534d12d0-0562-4a03-b116-6d7be99bbb7d",
       "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
       "startDate": "2026-05-13",
@@ -43,6 +29,28 @@
       "startDate": "2026-05-13",
       "flow": "medium",
       "createdAt": "2026-05-13T10:41:48.868Z"
+    },
+    {
+      "id": "a186432e-3d18-4224-b562-d2802125ba98",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "flow": "medium",
+      "createdAt": "2026-05-13T13:26:57.841Z"
+    },
+    {
+      "id": "271968c1-e6c8-4812-9fba-bdb25555da0f",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "flow": "medium",
+      "createdAt": "2026-05-13T14:47:31.562Z"
+    },
+    {
+      "id": "6b6d2023-17d6-42bf-a697-0478713d847d",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "endDate": "2026-05-13",
+      "flow": "light",
+      "createdAt": "2026-05-13T14:50:29.711Z"
     }
   ],
   "friendships": []

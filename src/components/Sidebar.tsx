@@ -1,8 +1,8 @@
 import { motion } from 'motion/react';
-import { LayoutDashboard, History, BarChart3, Settings, Droplets, Plus, Users } from 'lucide-react';
+import { LayoutDashboard, History, BarChart3, Settings, Droplets, Plus, Users, Stethoscope } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
-export type ViewType = 'dashboard' | 'history' | 'insights' | 'friends' | 'settings';
+export type ViewType = 'dashboard' | 'history' | 'insights' | 'doctor' | 'friends' | 'settings';
 
 interface SidebarProps {
   currentView: ViewType;
@@ -16,6 +16,7 @@ export function Sidebar({ currentView, onViewChange, user, onLogPeriod }: Sideba
     { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { id: 'history', icon: History, label: 'History' },
     { id: 'insights', icon: BarChart3, label: 'Insights' },
+    { id: 'doctor', icon: Stethoscope, label: "Doctor's Advice" },
     { id: 'friends', icon: Users, label: 'Friends' },
     { id: 'settings', icon: Settings, label: 'Settings' },
   ];

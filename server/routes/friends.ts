@@ -84,4 +84,15 @@ router.post('/accept/:id', async (req: AuthRequest, res: Response) => {
   res.json(f);
 });
 
+router.delete('/:id', async (req: AuthRequest, res: Response) => {
+  const db = getDb();
+  const idx = db.friendships.findIndex(
+    f => f.id === req.params.id && (f.requesterId === req.userId || f.addresseeId === req.userId) && f.status === 'accepted'
+  );
+  if (idx === -1) return res.status(404).json({ error: 'Friendship not found' });
+  db.friendships.splice(idx, 1);
+  await writeDb();
+  res.json({ success: true });
+});
+
 export default router;

@@ -14,12 +14,20 @@ export function SetupView({ onComplete }: SetupViewProps) {
   const [cycleLength, setCycleLength] = useState(28);
   const [isRegular, setIsRegular] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reminderDays, setReminderDays] = useState<number[]>([1]);
+
+  const toggleReminder = (days: number) => {
+    setReminderDays(prev =>
+      prev.includes(days) ? prev.filter(d => d !== days) : [...prev, days]
+    );
+  };
 
   const handleComplete = async () => {
     setSaving(true);
     try {
       await api.addCycle({ startDate: lastPeriod, flow: 'medium' });
       localStorage.setItem('cycleLength', String(cycleLength));
+      localStorage.setItem('reminderDays', JSON.stringify(reminderDays));
       onComplete();
     } catch {
       setSaving(false);
@@ -88,13 +96,23 @@ export function SetupView({ onComplete }: SetupViewProps) {
               <p className="text-on-surface-variant mb-6">Get a gentle nudge before your next cycle starts.</p>
               <div className="space-y-3">
                 {[1, 2, 3].map((days) => (
-                  <label key={days} className="flex items-center justify-between p-4 bg-white/60 rounded-2xl cursor-pointer hover:bg-white transition-colors border border-transparent hover:border-primary/20">
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => toggleReminder(days)}
+                    className={`flex items-center justify-between p-4 rounded-2xl cursor-pointer border transition-all w-full ${
+                      reminderDays.includes(days)
+                        ? 'bg-primary-fixed/30 border-primary/30'
+                        : 'bg-white/60 border-transparent hover:border-primary/20'
+                    }`}
+                  >
                     <span className="font-semibold text-on-surface">{days} day{days > 1 ? 's' : ''} before</span>
-                    <div className="w-6 h-6 rounded-full border-2 border-primary-fixed-dim flex items-center justify-center">
-                      <input type="checkbox" className="sr-only peer" defaultChecked={days === 1} />
-                      <div className="w-3 h-3 bg-primary rounded-full opacity-0 peer-checked:opacity-100 transition-opacity" />
+                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                      reminderDays.includes(days) ? 'border-primary bg-primary' : 'border-primary-fixed-dim'
+                    }`}>
+                      {reminderDays.includes(days) && <div className="w-3 h-3 bg-white rounded-full" />}
                     </div>
-                  </label>
+                  </button>
                 ))}
               </div>
             </GlassPanel>

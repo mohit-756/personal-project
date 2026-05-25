@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { GlassPanel } from '@/src/components/GlassPanel';
 import { api, FriendData, FriendFeedEntry, FriendRequest } from '@/src/api/client';
 import { format, parseISO } from 'date-fns';
-import { Users, UserPlus, Droplets, Check, X, Bell } from 'lucide-react';
+import { Users, UserPlus, Droplets, Check, X, Bell, Trash2 } from 'lucide-react';
 
 export function FriendsView() {
   const [friends, setFriends] = useState<FriendData[]>([]);
@@ -41,6 +41,12 @@ export function FriendsView() {
 
   const handleAccept = async (id: string) => {
     await api.acceptRequest(id);
+    await load();
+  };
+
+  const handleRemove = async (id: string) => {
+    if (!confirm('Remove this friend?')) return;
+    await api.removeFriend(id);
     await load();
   };
 
@@ -114,14 +120,23 @@ export function FriendsView() {
               <p className="text-on-surface-variant/60 mt-1">Use the search above to find and add friends.</p>
             </GlassPanel>
           ) : friends.map(f => (
-            <GlassPanel key={f.id} className="flex items-center gap-4 p-6">
-              <div className="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold text-lg">
-                {f.username.charAt(0).toUpperCase()}
+            <GlassPanel key={f.id} className="flex items-center justify-between p-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold text-lg">
+                  {f.username.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <p className="font-bold text-on-surface">{f.username}</p>
+                  <p className="text-sm text-on-surface-variant">{f.email}</p>
+                </div>
               </div>
-              <div>
-                <p className="font-bold text-on-surface">{f.username}</p>
-                <p className="text-sm text-on-surface-variant">{f.email}</p>
-              </div>
+              <button 
+                onClick={() => handleRemove(f.id)} 
+                className="p-2 hover:bg-error/10 rounded-full text-on-surface-variant hover:text-error transition-colors cursor-pointer"
+                title="Remove friend"
+              >
+                <Trash2 size={18} />
+              </button>
             </GlassPanel>
           ))}
         </div>

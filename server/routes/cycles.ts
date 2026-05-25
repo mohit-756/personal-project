@@ -15,7 +15,7 @@ router.get('/', (req: AuthRequest, res: Response) => {
 });
 
 router.post('/', async (req: AuthRequest, res: Response) => {
-  const { startDate, endDate, flow, notes } = req.body;
+  const { startDate, endDate, flow, notes, symptoms } = req.body;
   if (!startDate || !flow) {
     return res.status(400).json({ error: 'startDate and flow required' });
   }
@@ -31,6 +31,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     endDate: endDate || undefined,
     flow,
     notes: notes || undefined,
+    symptoms: symptoms || undefined,
     createdAt: new Date().toISOString(),
   };
   db.cycles.push(cycle);
@@ -43,11 +44,12 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
   const idx = db.cycles.findIndex(c => c.id === req.params.id && c.userId === req.userId);
   if (idx === -1) return res.status(404).json({ error: 'Cycle not found' });
 
-  const { startDate, endDate, flow, notes } = req.body;
+  const { startDate, endDate, flow, notes, symptoms } = req.body;
   if (startDate) db.cycles[idx].startDate = startDate;
   if (endDate !== undefined) db.cycles[idx].endDate = endDate || undefined;
   if (flow) db.cycles[idx].flow = flow;
   if (notes !== undefined) db.cycles[idx].notes = notes || undefined;
+  if (symptoms !== undefined) db.cycles[idx].symptoms = symptoms || undefined;
   await writeDb();
   res.json(db.cycles[idx]);
 });

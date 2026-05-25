@@ -29,6 +29,21 @@ export interface CycleData {
   endDate?: string;
   flow: 'light' | 'medium' | 'heavy';
   notes?: string;
+  // Symptom tracking fields (scale 1-5 unless otherwise noted)
+  cramps?: number; // 1-5
+  bloating?: number; // 1-5
+  headache?: number; // 1-5
+  mood?: string; // e.g., happy, sad, irritable, anxious
+  energy?: number; // 1-5
+  breastTenderness?: number; // 1-5
+  acne?: number; // 1-5
+  cravings?: string;
+  sleepQuality?: number; // 1-5
+  basalBodyTemp?: number; // e.g., 98.6
+  intercourse?: boolean; // true if had intercourse
+  medications?: string; // e.g., birth control, supplements
+  weight?: number; // in kg or lbs (user's choice)
+  waterIntake?: number; // in glasses or liters
   createdAt: string;
 }
 

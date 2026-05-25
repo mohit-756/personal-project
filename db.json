@@ -22,6 +22,27 @@
       "startDate": "2026-05-13",
       "flow": "medium",
       "createdAt": "2026-05-13T07:45:46.060Z"
+    },
+    {
+      "id": "534d12d0-0562-4a03-b116-6d7be99bbb7d",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "flow": "medium",
+      "createdAt": "2026-05-13T08:10:06.955Z"
+    },
+    {
+      "id": "c90821ce-27f3-4da7-ac8d-a3f67fc4cfa5",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "flow": "medium",
+      "createdAt": "2026-05-13T10:22:13.029Z"
+    },
+    {
+      "id": "d2ce931b-ab6a-45c6-92b4-764e6a7b1ccf",
+      "userId": "55046a72-e4e6-481f-993b-1ef8489dc2f9",
+      "startDate": "2026-05-13",
+      "flow": "medium",
+      "createdAt": "2026-05-13T10:41:48.868Z"
     }
   ],
   "friendships": []

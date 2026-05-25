@@ -1,137 +1,259 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { GlassPanel } from '@/src/components/GlassPanel';
-import { api, CycleData } from '@/src/api/client';
-import { format, parseISO, differenceInDays, addDays } from 'date-fns';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from 'recharts';
-import { Sparkles, TrendingUp, Activity } from 'lucide-react';
+import { api, cycleEngine, CycleLog } from '@/src/api/client';
+import {
+  BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid
+} from 'recharts';
+import { TrendingUp, Activity, Award } from 'lucide-react';
+
+// Custom tooltip styles
+const TooltipStyle = {
+  contentStyle: {
+    background: '#1e1535',
+    border: '1px solid rgba(255,255,255,0.1)',
+    borderRadius: 12,
+    color: '#fce7f3',
+    fontSize: 12,
+  },
+  labelStyle: { color: 'rgba(252,231,243,0.6)' },
+  cursor: { fill: 'rgba(255,255,255,0.04)' },
+};
+
+function StatCard({ icon, label, value, sub, color }: { icon: React.ReactNode; label: string; value: string; sub?: string; color: string }) {
+  return (
+    <div className="card p-5 space-y-3" style={{ background: 'var(--color-surface-elevated)', borderColor: `${color}30` }}>
+      <div className="flex items-center gap-2">
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${color}20` }}>
+          {icon}
+        </div>
+        <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>{label}</span>
+      </div>
+      <div className="font-display text-3xl font-black" style={{ color }}>{value}</div>
+      {sub && <p className="text-xs" style={{ color: 'var(--color-muted)' }}>{sub}</p>}
+    </div>
+  );
+}
+
+// Gauge Component
+function RegularityGauge({ score, label }: { score: number; label: string }) {
+  const r = 52;
+  const circ = 2 * Math.PI * r;
+  const arc = circ * 0.75; // 3/4 arc
+  const filled = arc * (score / 100);
+
+  return (
+    <div className="card p-5 space-y-2 text-center" style={{ background: 'var(--color-surface-elevated)', borderColor: 'rgba(168,85,247,0.3)' }}>
+      <div className="flex items-center gap-2">
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'rgba(168,85,247,0.2)' }}>
+          <Award size={16} style={{ color: 'var(--color-secondary)' }} />
+        </div>
+        <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>Regularity</span>
+      </div>
+      <div className="flex items-center justify-center">
+        <svg width={120} height={80} viewBox="0 0 120 80">
+          <circle cx={60} cy={70} r={r} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={14}
+            strokeDasharray={`${arc} ${circ - arc}`} strokeDashoffset={circ * 0.875}
+            strokeLinecap="round"
+          />
+          <motion.circle cx={60} cy={70} r={r} fill="none" stroke="#a855f7" strokeWidth={14}
+            strokeDasharray={`${filled} ${circ - filled}`} strokeDashoffset={circ * 0.875}
+            strokeLinecap="round"
+            initial={{ strokeDasharray: `0 ${circ}` }}
+            animate={{ strokeDasharray: `${filled} ${circ - filled}` }}
+            transition={{ duration: 1.5, ease: 'easeOut' }}
+            style={{ filter: 'drop-shadow(0 0 6px #a855f780)' }}
+          />
+          <text x={60} y={65} textAnchor="middle" fontSize={18} fontWeight={900} fill="#a855f7">{score}%</text>
+        </svg>
+      </div>
+      <p className="text-sm font-bold" style={{ color: 'var(--color-secondary)' }}>{label}</p>
+    </div>
+  );
+}
 
 export function InsightsView() {
-  const [cycles, setCycles] = useState<CycleData[]>([]);
+  const [cycles, setCycles] = useState<CycleLog[]>([]);
+  const [settings, setSettings] = useState({ cycleLength: 28, periodLength: 5 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.getCycles().then(data => { setCycles(data); setLoading(false); }).catch(() => setLoading(false));
+    (async () => {
+      const [c, s] = await Promise.all([api.getCycles(), api.getUserSettings()]);
+      setCycles(c);
+      if (s) setSettings({ cycleLength: s.cycleLength, periodLength: s.periodLength });
+      setLoading(false);
+    })();
   }, []);
 
-  const sorted = [...cycles].sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+  const avgCycle = cycleEngine.getAverageCycleLength(cycles);
+  const regularity = cycleEngine.getRegularityScore(cycles);
+  const periodCycles = cycles.filter(c => c.isPeriodDay);
+  const cycleCount = new Set(periodCycles.map(c => c.startDate)).size;
 
-  const cycleLengths: number[] = [];
-  for (let i = 1; i < sorted.length; i++) {
-    const diff = differenceInDays(parseISO(sorted[i].startDate), parseISO(sorted[i - 1].startDate));
-    if (diff > 0 && diff < 60) cycleLengths.push(diff);
+  // Cycle length trend data
+  const starts = [...new Set(periodCycles.map(c => c.startDate))]
+    .sort()
+    .map(d => {
+      const [y, m, day] = d.split('-').map(Number);
+      return new Date(y, m - 1, day);
+    });
+
+  const cycleLengthData = starts.slice(1).map((d, i) => {
+    const prev = starts[i];
+    const diff = Math.round((d.getTime() - prev.getTime()) / 86400000);
+    return {
+      name: d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+      days: diff,
+    };
+  });
+
+  // Flow data
+  const flowMap: Record<string, number> = {};
+  periodCycles.forEach(c => {
+    flowMap[c.flow] = (flowMap[c.flow] || 0) + 1;
+  });
+  const flowData = Object.entries(flowMap).map(([flow, count]) => ({ flow, count }));
+
+  // Symptom frequency
+  const symptomMap: Record<string, number> = {};
+  cycles.forEach(c => {
+    c.symptoms?.forEach(s => {
+      symptomMap[s] = (symptomMap[s] || 0) + 1;
+    });
+  });
+  const symptomData = Object.entries(symptomMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([name, count]) => ({ name, count }));
+
+  // BBT data
+  const bbtData = cycles
+    .filter(c => c.bbt && c.date)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(c => ({
+      name: new Date(c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      bbt: c.bbt,
+    }));
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="text-center space-y-3">
+          <div className="w-12 h-12 mx-auto animate-spin" style={{ border: '4px solid rgba(232,121,160,0.2)', borderTopColor: 'var(--color-primary)', borderRadius: '50%' }} />
+          <p style={{ color: 'var(--color-muted)' }}>Crunching your data…</p>
+        </div>
+      </div>
+    );
   }
 
-  const avgCycleLength = cycleLengths.length > 0
-    ? Math.round(cycleLengths.reduce((a, b) => a + b, 0) / cycleLengths.length)
-    : 28;
-
-  const lastCycle = sorted[sorted.length - 1];
-  const nextPrediction = lastCycle ? addDays(parseISO(lastCycle.startDate), avgCycleLength) : null;
-
-  const flowCounts = { light: 0, medium: 0, heavy: 0 };
-  cycles.forEach(c => { flowCounts[c.flow]++; });
-
-  const cycleChartData = cycleLengths.map((len, i) => ({
-    name: `Cycle ${i + 1}`,
-    length: len,
-  }));
-
-  const regularity = cycleLengths.length > 1
-    ? Math.round(Math.sqrt(cycleLengths.reduce((sum, val) => sum + Math.pow(val - avgCycleLength, 2), 0) / cycleLengths.length))
-    : null;
-
-  const regularityLabel = regularity === null ? 'N/A'
-    : regularity <= 2 ? 'Very Regular'
-    : regularity <= 5 ? 'Regular'
-    : 'Irregular';
-
-  if (loading) return <div className="flex items-center justify-center h-64 text-on-surface-variant">Loading...</div>;
-
   return (
-    <div className="flex-1 w-full max-w-7xl mx-auto space-y-8 pb-20">
-      <header>
-        <motion.h2 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-4xl text-on-surface mb-2">
-          Cycle Insights
-        </motion.h2>
-        <p className="text-on-surface-variant text-lg">Understand your cycle patterns at a glance.</p>
-      </header>
+    <div className="max-w-4xl mx-auto space-y-7 pb-8">
+      {/* Header */}
+      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
+        <h1 className="font-display text-3xl font-bold" style={{ color: 'var(--color-on-surface)' }}>Insights</h1>
+        <p className="text-sm mt-0.5" style={{ color: 'var(--color-muted)' }}>Your cycle patterns and trends</p>
+      </motion.div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <GlassPanel className="p-6 text-center">
-          <TrendingUp className="mx-auto text-primary mb-3" size={32} />
-          <p className="text-sm text-on-surface-variant font-semibold">Avg Cycle Length</p>
-          <p className="font-display text-4xl text-primary mt-1">{avgCycleLength} <span className="text-lg text-on-surface-variant">days</span></p>
-        </GlassPanel>
-        <GlassPanel className="p-6 text-center">
-          <Sparkles className="mx-auto text-secondary mb-3" size={32} />
-          <p className="text-sm text-on-surface-variant font-semibold">Regularity</p>
-          <p className="font-display text-4xl text-secondary mt-1">{regularityLabel}</p>
-          {regularity !== null && <p className="text-xs text-on-surface-variant mt-1">±{regularity} days variance</p>}
-        </GlassPanel>
-        <GlassPanel className="p-6 text-center">
-          <Activity className="mx-auto text-tertiary mb-3" size={32} />
-          <p className="text-sm text-on-surface-variant font-semibold">Next Predicted</p>
-          <p className="font-display text-2xl text-tertiary mt-1">{nextPrediction ? format(nextPrediction, 'MMM d, yyyy') : 'Log more data'}</p>
-        </GlassPanel>
-      </div>
+      {/* Stat Cards */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+      >
+        <StatCard
+          icon={<TrendingUp size={16} style={{ color: '#e879a0' }} />}
+          label="Avg Cycle"
+          value={`${avgCycle}d`}
+          sub="Based on your history"
+          color="#e879a0"
+        />
+        <RegularityGauge score={regularity.score} label={regularity.label} />
+        <StatCard
+          icon={<Activity size={16} style={{ color: '#38bdf8' }} />}
+          label="Cycles Tracked"
+          value={String(cycleCount)}
+          sub={cycleCount < 3 ? 'Keep logging for more insights!' : 'Great tracking streak!'}
+          color="#38bdf8"
+        />
+      </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {cycleChartData.length > 1 ? (
-          <GlassPanel className="p-8">
-            <h3 className="font-display text-2xl text-on-surface mb-6">Cycle Length Trend</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={cycleChartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e2e4" />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#524343' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#524343' }} domain={[21, 35]} />
-                <Tooltip />
-                <Line type="monotone" dataKey="length" stroke="#874f4f" strokeWidth={3} dot={{ fill: '#874f4f', r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </GlassPanel>
-        ) : (
-          <GlassPanel className="p-8 flex items-center justify-center text-center">
-            <div>
-              <TrendingUp className="mx-auto text-primary/30 mb-4" size={48} />
-              <p className="text-on-surface-variant">Need at least 2 cycles to show trends.</p>
-            </div>
-          </GlassPanel>
-        )}
+      {/* Empty state */}
+      {cycles.length < 2 && (
+        <div className="card p-10 text-center space-y-4" style={{ background: 'var(--color-surface-elevated)' }}>
+          <span className="text-5xl">📊</span>
+          <h3 className="font-display text-xl font-bold" style={{ color: 'var(--color-on-surface)' }}>Not enough data yet</h3>
+          <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Log at least 2 cycles to see charts and patterns.</p>
+        </div>
+      )}
 
-        {Object.values(flowCounts).some(c => c > 0) ? (
-          <GlassPanel className="p-8">
-            <h3 className="font-display text-2xl text-on-surface mb-6">Flow Distribution</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={[
-                { name: 'Light', count: flowCounts.light },
-                { name: 'Medium', count: flowCounts.medium },
-                { name: 'Heavy', count: flowCounts.heavy },
-              ]}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e2e4" />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#524343' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#524343' }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#e8a2a2" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </GlassPanel>
-        ) : (
-          <GlassPanel className="p-8 flex items-center justify-center text-center">
-            <div>
-              <Activity className="mx-auto text-primary/30 mb-4" size={48} />
-              <p className="text-on-surface-variant">Log cycles to see flow distribution.</p>
-            </div>
-          </GlassPanel>
-        )}
-      </div>
+      {/* Cycle Length Trend */}
+      {cycleLengthData.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+          className="card p-6 space-y-4" style={{ background: 'var(--color-surface-elevated)' }}
+        >
+          <h2 className="font-display text-lg font-bold" style={{ color: 'var(--color-on-surface)' }}>📈 Cycle Length Trend</h2>
+          <ResponsiveContainer width="100%" height={180}>
+            <LineChart data={cycleLengthData}>
+              <CartesianGrid stroke="rgba(255,255,255,0.04)" vertical={false} />
+              <XAxis dataKey="name" tick={{ fill: 'rgba(252,231,243,0.5)', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: 'rgba(252,231,243,0.5)', fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
+              <Tooltip {...TooltipStyle} formatter={(v: unknown) => [`${v} days`, 'Cycle Length']} />
+              <Line type="monotone" dataKey="days" stroke="#e879a0" strokeWidth={2.5} dot={{ fill: '#e879a0', r: 4 }} activeDot={{ r: 6 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </motion.div>
+      )}
 
-      {cycles.length === 0 && (
-        <GlassPanel className="p-12 text-center">
-          <Sparkles className="mx-auto text-primary/30 mb-4" size={64} />
-          <p className="text-on-surface-variant text-xl font-semibold">Start logging to unlock insights!</p>
-          <p className="text-on-surface-variant/60 mt-2">Track your periods and CycleFlow will show you beautiful charts and predictions.</p>
-        </GlassPanel>
+      {/* Flow Intensity */}
+      {flowData.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
+          className="card p-6 space-y-4" style={{ background: 'var(--color-surface-elevated)' }}
+        >
+          <h2 className="font-display text-lg font-bold" style={{ color: 'var(--color-on-surface)' }}>🩸 Flow Intensity</h2>
+          <ResponsiveContainer width="100%" height={160}>
+            <BarChart data={flowData} barSize={40}>
+              <CartesianGrid stroke="rgba(255,255,255,0.04)" vertical={false} />
+              <XAxis dataKey="flow" tick={{ fill: 'rgba(252,231,243,0.5)', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: 'rgba(252,231,243,0.5)', fontSize: 11 }} axisLine={false} tickLine={false} width={25} />
+              <Tooltip {...TooltipStyle} formatter={(v: unknown) => [`${v} times`, 'Logged']} />
+              <Bar dataKey="count" fill="#e879a0" radius={[8, 8, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </motion.div>
+      )}
+
+      {/* Top Symptoms */}
+      {symptomData.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
+          className="card p-6 space-y-4" style={{ background: 'var(--color-surface-elevated)' }}
+        >
+          <h2 className="font-display text-lg font-bold" style={{ color: 'var(--color-on-surface)' }}>⚡ Most Common Symptoms</h2>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={symptomData} layout="vertical" barSize={18}>
+              <CartesianGrid stroke="rgba(255,255,255,0.04)" horizontal={false} />
+              <XAxis type="number" tick={{ fill: 'rgba(252,231,243,0.5)', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis type="category" dataKey="name" tick={{ fill: 'rgba(252,231,243,0.6)', fontSize: 11 }} axisLine={false} tickLine={false} width={80} />
+              <Tooltip {...TooltipStyle} formatter={(v: unknown) => [`${v} times`, 'Logged']} />
+              <Bar dataKey="count" fill="#a855f7" radius={[0, 8, 8, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </motion.div>
+      )}
+
+      {/* BBT Chart */}
+      {bbtData.length > 1 && (
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
+          className="card p-6 space-y-4" style={{ background: 'var(--color-surface-elevated)' }}
+        >
+          <h2 className="font-display text-lg font-bold" style={{ color: 'var(--color-on-surface)' }}>🌡️ Basal Body Temperature</h2>
+          <ResponsiveContainer width="100%" height={180}>
+            <LineChart data={bbtData}>
+              <CartesianGrid stroke="rgba(255,255,255,0.04)" vertical={false} />
+              <XAxis dataKey="name" tick={{ fill: 'rgba(252,231,243,0.5)', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: 'rgba(252,231,243,0.5)', fontSize: 11 }} axisLine={false} tickLine={false} width={40} />
+              <Tooltip {...TooltipStyle} formatter={(v: unknown) => [`${v}°C`, 'BBT']} />
+              <Line type="monotone" dataKey="bbt" stroke="#38bdf8" strokeWidth={2} dot={{ fill: '#38bdf8', r: 3 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </motion.div>
       )}
     </div>
   );

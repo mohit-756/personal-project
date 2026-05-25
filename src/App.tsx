@@ -4,15 +4,14 @@ import { Sidebar, ViewType } from '@/src/components/Sidebar';
 import { LoginView } from '@/src/views/LoginView';
 import { SetupView } from '@/src/views/SetupView';
 import { DashboardView } from '@/src/views/DashboardView';
-import { HistoryView } from '@/src/views/HistoryView';
-import { InsightsView } from '@/src/views/InsightsView';
-import { DoctorView } from '@/src/views/DoctorView';
-import { FriendsView } from '@/src/views/FriendsView';
-import { SettingsView } from '@/src/views/SettingsView';
+import { CalendarView } from '@/src/views/CalendarView';
 import { LogPeriodView } from '@/src/views/LogPeriodView';
-import { 
-  LayoutDashboard, History, BarChart3, Settings, 
-  Users, Stethoscope, Plus, Droplets 
+import { InsightsView } from '@/src/views/InsightsView';
+import { JournalView } from '@/src/views/JournalView';
+import { DoctorView } from '@/src/views/DoctorView';
+import { SettingsView } from '@/src/views/SettingsView';
+import {
+  LayoutDashboard, CalendarDays, PenLine, BarChart3, BookOpen, Stethoscope, Settings, Moon
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
@@ -22,7 +21,6 @@ export default function App() {
   const [stage, setStage] = useState<AppStage>('login');
   const [currentView, setCurrentView] = useState<ViewType>('dashboard');
   const [user, setUser] = useState<{ id: string; username: string; email: string } | null>(null);
-  const [showLogPeriod, setShowLogPeriod] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('user');
@@ -32,7 +30,8 @@ export default function App() {
         setUser(JSON.parse(saved));
         setStage('app');
       } catch {
-        localStorage.clear();
+        localStorage.removeItem('user');
+        localStorage.removeItem('token');
       }
     }
   }, []);
@@ -41,54 +40,49 @@ export default function App() {
     localStorage.setItem('token', userData.token);
     localStorage.setItem('user', JSON.stringify({ id: userData.id, username: userData.username, email: userData.email }));
     setUser({ id: userData.id, username: userData.username, email: userData.email });
-    setStage(userData.username ? 'app' : 'setup');
+    // Check if user needs setup (has no cycles yet)
+    const cycles = JSON.parse(localStorage.getItem('_cf_cycles') || '[]');
+    const userCycles = cycles.filter((c: any) => c.userId === userData.id);
+    setStage(userCycles.length === 0 ? 'setup' : 'app');
   };
 
   const handleSetupComplete = () => setStage('app');
 
   const handleLogout = () => {
-    localStorage.clear();
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
     setUser(null);
     setStage('login');
+    setCurrentView('dashboard');
   };
 
-  const renderAppContent = () => {
-    if (showLogPeriod) {
-      return (
-        <div className="fixed inset-0 z-[9999]">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowLogPeriod(false)} />
-          <div className="absolute inset-0 flex items-center justify-center p-4 overflow-y-auto">
-            <div className="my-8 w-full max-w-2xl">
-              <LogPeriodView key="log" onDone={() => { setShowLogPeriod(false); window.location.reload(); }} />
-            </div>
-          </div>
-        </div>
-      );
-    }
+  const renderView = () => {
     switch (currentView) {
       case 'dashboard': return <DashboardView key="dashboard" />;
-      case 'history': return <HistoryView key="history" />;
+      case 'calendar': return <CalendarView key="calendar" />;
+      case 'log': return <LogPeriodView key="log" onDone={() => { setCurrentView('dashboard'); window.dispatchEvent(new Event('cycle-logged')); }} />;
       case 'insights': return <InsightsView key="insights" />;
+      case 'journal': return <JournalView key="journal" />;
       case 'doctor': return <DoctorView key="doctor" />;
-      case 'friends': return <FriendsView key="friends" />;
       case 'settings': return <SettingsView key="settings" onLogout={handleLogout} />;
       default: return <DashboardView key="dashboard" />;
     }
   };
 
   const mobileNavItems = [
-    { id: 'dashboard' as const, icon: LayoutDashboard, label: 'Dashboard' },
-    { id: 'history' as const, icon: History, label: 'History' },
-    { id: 'insights' as const, icon: BarChart3, label: 'Trends' },
-    { id: 'doctor' as const, icon: Stethoscope, label: 'Doctor' },
-    { id: 'friends' as const, icon: Users, label: 'Friends' },
-    { id: 'settings' as const, icon: Settings, label: 'Settings' },
+    { id: 'dashboard' as ViewType, icon: LayoutDashboard, label: 'Home' },
+    { id: 'calendar' as ViewType, icon: CalendarDays, label: 'Calendar' },
+    { id: 'log' as ViewType, icon: PenLine, label: 'Log' },
+    { id: 'insights' as ViewType, icon: BarChart3, label: 'Insights' },
+    { id: 'journal' as ViewType, icon: BookOpen, label: 'Journal' },
+    { id: 'doctor' as ViewType, icon: Stethoscope, label: 'Doctor' },
+    { id: 'settings' as ViewType, icon: Settings, label: 'Settings' },
   ];
 
   if (stage === 'login') {
     return (
       <AnimatePresence mode="wait">
-        <motion.div key="login" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
+        <motion.div key="login" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
           <LoginView onLogin={handleLogin} />
         </motion.div>
       </AnimatePresence>
@@ -98,7 +92,7 @@ export default function App() {
   if (stage === 'setup') {
     return (
       <AnimatePresence mode="wait">
-        <motion.div key="setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
+        <motion.div key="setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
           <SetupView onComplete={handleSetupComplete} />
         </motion.div>
       </AnimatePresence>
@@ -106,73 +100,92 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-surface flex selection:bg-primary/10 selection:text-primary">
+    <div className="min-h-screen flex" style={{ background: 'var(--color-bg)' }}>
+      {/* Ambient background glows */}
+      <div className="fixed inset-0 -z-10 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-15%] left-[-5%] w-[40%] h-[40%] rounded-full" style={{ background: 'radial-gradient(circle, rgba(232,121,160,0.07) 0%, transparent 70%)' }} />
+        <div className="absolute bottom-[-10%] right-[-5%] w-[35%] h-[35%] rounded-full" style={{ background: 'radial-gradient(circle, rgba(168,85,247,0.07) 0%, transparent 70%)' }} />
+      </div>
+
       {/* Desktop Sidebar */}
-      <Sidebar currentView={currentView} onViewChange={setCurrentView} user={user} onLogPeriod={() => setShowLogPeriod(true)} />
-      
-      {/* Mobile Sticky Top Header */}
-      <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-surface/85 backdrop-blur-md border-b border-white/10 px-6 flex items-center justify-between z-40 shadow-xs">
+      <Sidebar currentView={currentView} onViewChange={setCurrentView} user={user} />
+
+      {/* Mobile Top Header */}
+      <header
+        className="md:hidden fixed top-0 left-0 right-0 h-14 px-5 flex items-center justify-between z-40"
+        style={{ background: 'rgba(20,15,35,0.85)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+      >
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white">
-            <Droplets size={18} fill="currentColor" />
+          <div className="w-7 h-7 rounded-lg gradient-primary flex items-center justify-center">
+            <Moon size={15} className="text-white" fill="currentColor" />
           </div>
-          <span className="font-display text-xl text-primary font-bold">CycleFlow</span>
+          <span className="font-display text-lg font-black text-gradient">CycleFlow</span>
         </div>
         {user && (
-          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm border border-primary/10">
+          <div
+            className="w-8 h-8 rounded-full gradient-primary flex items-center justify-center text-white font-bold text-sm"
+          >
             {(user.username?.charAt(0) || '?').toUpperCase()}
           </div>
         )}
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 md:ml-72 min-h-screen px-4 md:px-10 lg:px-16">
+      {/* Main Content */}
+      <main className="flex-1 md:ml-72 min-h-screen px-4 md:px-8 lg:px-12">
         <AnimatePresence mode="wait">
           <motion.div
-            key={showLogPeriod ? 'log' : currentView}
-            initial={{ opacity: 0, y: 10 }}
+            key={currentView}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.4, ease: "easeOut" }}
-            className="pt-20 md:pt-4 pb-24 md:pb-4"
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+            className="pt-18 md:pt-8 pb-24 md:pb-8"
           >
-            {renderAppContent()}
+            {renderView()}
           </motion.div>
         </AnimatePresence>
-
-        {/* Ambient Blur Graphics */}
-        <div className="fixed inset-0 -z-10 opacity-30 pointer-events-none overflow-hidden">
-          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-primary-container blur-[120px]" />
-          <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-secondary-container blur-[100px]" />
-          <div className="absolute top-[30%] right-[10%] w-[30%] h-[30%] rounded-full bg-tertiary-fixed blur-[80px]" />
-        </div>
       </main>
 
-      {/* Mobile Floating Action Button (FAB) for logging */}
-      <button
-        onClick={() => setShowLogPeriod(true)}
-        className="fixed bottom-20 right-6 md:hidden w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center shadow-xl shadow-primary/30 active:scale-90 hover:scale-[1.05] transition-all z-[998] cursor-pointer"
-        aria-label="Log Period"
+      {/* Mobile Bottom Navigation */}
+      <nav
+        className="fixed bottom-0 left-0 right-0 md:hidden z-50 px-1 py-1.5 flex justify-around items-center"
+        style={{ background: 'rgba(20,15,35,0.95)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(255,255,255,0.06)' }}
       >
-        <Plus size={26} />
-      </button>
-
-      {/* Mobile Sticky Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 md:hidden bg-surface/90 backdrop-blur-xl border-t border-white/20 px-2 py-2.5 flex justify-around items-center z-[999] shadow-2xl">
-        {mobileNavItems.map((item) => {
+        {mobileNavItems.map(item => {
           const Icon = item.icon;
           const isActive = currentView === item.id;
+          const isLog = item.id === 'log';
           return (
             <button
               key={item.id}
               onClick={() => setCurrentView(item.id)}
               className={cn(
-                "flex flex-col items-center gap-1.5 py-1.5 px-3 rounded-2xl transition-all cursor-pointer",
-                isActive ? "text-primary bg-primary/10 font-bold" : "text-on-surface-variant opacity-75 hover:text-primary/70"
+                'flex flex-col items-center gap-1 py-1.5 px-2 rounded-xl transition-all cursor-pointer min-w-0',
+                isLog ? 'relative' : ''
               )}
+              style={isLog ? {
+                background: 'linear-gradient(135deg, #e879a0, #a855f7)',
+                borderRadius: 14,
+                padding: '8px 14px',
+              } : undefined}
             >
-              <Icon size={20} />
-              <span className="text-[10px] tracking-tight">{item.label}</span>
+              <Icon
+                size={isLog ? 18 : 20}
+                className={isLog ? 'text-white' : ''}
+                style={!isLog ? { color: isActive ? 'var(--color-primary)' : 'rgba(252,231,243,0.4)' } : undefined}
+              />
+              <span
+                className="text-[9px] font-semibold leading-none"
+                style={{
+                  color: isLog ? 'white' : isActive ? 'var(--color-primary)' : 'rgba(252,231,243,0.4)',
+                  display: 'block',
+                }}
+              >
+                {item.label}
+              </span>
+              {isActive && !isLog && (
+                <div className="absolute -top-0.5 w-4 h-0.5 rounded-full" style={{ background: 'var(--color-primary)' }} />
+              )}
             </button>
           );
         })}

@@ -3,24 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>CycleFlow — Empathetic Period Tracker & Medical Advisor</title>
+    <title>CycleFlow — Premium Period & Cycle Tracker</title>
     
     <!-- SEO & Metadata -->
-    <meta name="description" content="CycleFlow is a highly private, empathetic menstrual cycle tracker and medical advisory application designed for women. Features intuitive symptom logs, flow calculators, phase-by-phase nutrition plans, and intelligent AI gynecological advice." />
-    <meta name="keywords" content="period tracker, menstrual cycle tracker, ovulation calendar, pms relief, cramp remedies, pcos tracker, menstrual health, dr elena, medical wellness advisor, serverless period tracker" />
-    <meta name="author" content="CycleFlow Wellness" />
+    <meta name="description" content="CycleFlow is a beautiful, private, and empathetic menstrual cycle tracker. Track your period, symptoms, mood, BBT, and get AI-powered insights — 100% stored on your device." />
+    <meta name="keywords" content="period tracker, menstrual cycle tracker, ovulation calendar, pms tracker, cycle phases, BBT tracker, symptom tracker, cervical mucus, fertility window, PCOS tracker" />
+    <meta name="author" content="CycleFlow" />
+    <meta name="theme-color" content="#0d0a18" />
     
-    <!-- Social Preview Tags (Open Graph) -->
-    <meta property="og:title" content="CycleFlow — Empathetic Period Tracker & Medical Advisor" />
-    <meta property="og:description" content="Empathetic tracking, symptom records, and doctor-curated period advice, working 100% serverless and private on your device." />
+    <!-- Open Graph -->
+    <meta property="og:title" content="CycleFlow — Premium Period & Cycle Tracker" />
+    <meta property="og:description" content="Beautiful cycle tracking, AI doctor advice, and private journaling — all stored locally on your device." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CycleFlow" />
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="CycleFlow — Premium Period & Cycle Tracker" />
+    <meta name="twitter:description" content="Beautiful, private cycle tracking with AI insights." />
 
-    <!-- Styling Prerequisites -->
+    <!-- Fonts preconnect -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <style>
+      /* Prevent flash of white before JS loads */
+      html, body {
+        background-color: #0d0a18;
+        margin: 0;
+        padding: 0;
+      }
+    </style>
   </head>
-  <body class="mesh-bg select-none">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

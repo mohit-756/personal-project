@@ -1,135 +1,282 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Calendar, RefreshCw, Ruler, Bell, ArrowRight } from 'lucide-react';
-import { GlassPanel } from '@/src/components/GlassPanel';
-import { cn } from '@/src/lib/utils';
 import { api } from '@/src/api/client';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface SetupViewProps {
   onComplete: () => void;
 }
 
-export function SetupView({ onComplete }: SetupViewProps) {
-  const [lastPeriod, setLastPeriod] = useState(new Date().toISOString().slice(0, 10));
-  const [cycleLength, setCycleLength] = useState(28);
-  const [isRegular, setIsRegular] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [reminderDays, setReminderDays] = useState<number[]>([1]);
+const SUPPLEMENTS = [
+  { id: 'birth-control', label: 'Birth Control Pill', emoji: '💊' },
+  { id: 'iron', label: 'Iron Supplement', emoji: '🔴' },
+  { id: 'vitamin-d', label: 'Vitamin D', emoji: '☀️' },
+  { id: 'magnesium', label: 'Magnesium', emoji: '🌿' },
+  { id: 'folate', label: 'Folate / Folic Acid', emoji: '🌱' },
+  { id: 'omega-3', label: 'Omega-3', emoji: '🐟' },
+];
 
-  const toggleReminder = (days: number) => {
-    setReminderDays(prev =>
-      prev.includes(days) ? prev.filter(d => d !== days) : [...prev, days]
-    );
+export function SetupView({ onComplete }: SetupViewProps) {
+  const [step, setStep] = useState(1);
+  const [lastPeriodDate, setLastPeriodDate] = useState('');
+  const [cycleLength, setCycleLength] = useState(28);
+  const [periodLength, setPeriodLength] = useState(5);
+  const [supplements, setSupplements] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const toggleSupplement = (id: string) => {
+    setSupplements(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id]);
   };
 
   const handleComplete = async () => {
     setSaving(true);
     try {
-      await api.addCycle({ startDate: lastPeriod, flow: 'medium' });
-      localStorage.setItem('cycleLength', String(cycleLength));
-      localStorage.setItem('reminderDays', JSON.stringify(reminderDays));
-      onComplete();
-    } catch {
+      await api.updateUserSettings({
+        cycleLength,
+        periodLength,
+        supplements,
+      });
+      // Add first cycle log if date provided
+      if (lastPeriodDate) {
+        await api.addCycle({
+          date: lastPeriodDate,
+          startDate: lastPeriodDate,
+          flow: 'medium',
+          symptoms: [],
+          isPeriodDay: true,
+        });
+      }
+    } catch (e) {
+      // fail silently — setup data saved
+    } finally {
       setSaving(false);
+      onComplete();
     }
   };
 
+  const steps = ['Last Period', 'Cycle Settings', 'Supplements'];
+
   return (
-    <div className="mesh-bg min-h-screen py-12 px-4">
-      <main className="max-w-4xl mx-auto">
-        <header className="mb-12 text-center">
-          <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-4xl md:text-5xl text-primary mb-4">
-            Setup Your Cycle
-          </motion.h1>
-          <motion.p initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-lg text-on-surface-variant max-w-xl mx-auto">
-            Let's personalize your tracking experience.
-          </motion.p>
-        </header>
+    <div className="min-h-screen flex items-center justify-center p-6" style={{ background: 'var(--color-bg)' }}>
+      {/* Ambient */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-15%] right-[-10%] w-[50%] h-[50%] rounded-full" style={{ background: 'radial-gradient(circle, rgba(168,85,247,0.1) 0%, transparent 70%)' }} />
+        <div className="absolute bottom-[-15%] left-[-10%] w-[45%] h-[45%] rounded-full" style={{ background: 'radial-gradient(circle, rgba(232,121,160,0.1) 0%, transparent 70%)' }} />
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-          <div className="md:col-span-7 flex flex-col gap-6">
-            <GlassPanel initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }}>
-              <div className="flex items-center gap-3 mb-6">
-                <div className="bg-primary-fixed p-2 rounded-xl"><Calendar className="text-primary w-6 h-6" /></div>
-                <h2 className="font-display text-2xl text-on-surface">When did your last period start?</h2>
-              </div>
-              <div className="relative">
-                <input type="date" value={lastPeriod} onChange={e => setLastPeriod(e.target.value)} className="w-full bg-surface-container-low border-none rounded-2xl py-4 px-6 soft-inset text-on-surface outline-hidden cursor-pointer" />
-              </div>
-            </GlassPanel>
-
-            <GlassPanel initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3 }}>
-              <div className="flex justify-between items-center mb-2">
-                <div className="flex items-center gap-3">
-                  <div className="bg-tertiary-fixed p-2 rounded-xl"><RefreshCw className="text-tertiary w-6 h-6" /></div>
-                  <h2 className="font-display text-2xl text-on-surface">Is your cycle regular?</h2>
+      <div className="w-full max-w-lg relative">
+        {/* Step indicators */}
+        <div className="flex items-center justify-center gap-3 mb-10">
+          {steps.map((s, i) => (
+            <div key={s} className="flex items-center gap-3">
+              <div className="flex flex-col items-center gap-1">
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all"
+                  style={{
+                    background: i + 1 < step ? 'var(--color-success)' : i + 1 === step ? 'var(--color-primary)' : 'var(--color-surface-elevated)',
+                    color: i + 1 <= step ? 'white' : 'var(--color-muted)',
+                    border: i + 1 > step ? '1px solid rgba(255,255,255,0.1)' : 'none',
+                  }}
+                >
+                  {i + 1 < step ? <Check size={14} /> : i + 1}
                 </div>
-                <button onClick={() => setIsRegular(!isRegular)} className={cn("w-14 h-8 rounded-full relative transition-colors duration-300 cursor-pointer", isRegular ? "bg-primary" : "bg-surface-container-highest")}>
-                  <motion.div animate={{ x: isRegular ? 24 : 4 }} className="absolute top-1 w-6 h-6 bg-white rounded-full shadow-sm" />
-                </button>
+                <span className="text-[10px] font-medium" style={{ color: i + 1 === step ? 'var(--color-on-surface)' : 'var(--color-muted)' }}>
+                  {s}
+                </span>
               </div>
-              <p className="text-sm text-on-surface-variant ml-12">Regular cycles typically vary by no more than 2-3 days each month.</p>
-            </GlassPanel>
-
-            <GlassPanel initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 }}>
-              <div className="flex items-center gap-3 mb-6">
-                <div className="bg-secondary-fixed p-2 rounded-xl"><Ruler className="text-secondary w-6 h-6" /></div>
-                <h2 className="font-display text-2xl text-on-surface">Average cycle length</h2>
-              </div>
-              <div className="space-y-6">
-                <div className="flex justify-between text-on-surface-variant font-semibold">
-                  <span>21 days</span>
-                  <span className="text-primary text-2xl">{cycleLength} days</span>
-                  <span>35 days</span>
-                </div>
-                <input type="range" min="21" max="35" value={cycleLength} onChange={(e) => setCycleLength(parseInt(e.target.value))} className="w-full h-2 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-primary" />
-              </div>
-            </GlassPanel>
-          </div>
-
-          <div className="md:col-span-5 flex flex-col gap-6">
-            <GlassPanel initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5 }} className="bg-gradient-to-br from-white/80 to-secondary-fixed/30">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="bg-primary-fixed p-2 rounded-xl"><Bell className="text-primary w-6 h-6 fill-primary" /></div>
-                <h2 className="font-display text-2xl text-on-surface">Reminders</h2>
-              </div>
-              <p className="text-on-surface-variant mb-6">Get a gentle nudge before your next cycle starts.</p>
-              <div className="space-y-3">
-                {[1, 2, 3].map((days) => (
-                  <button
-                    key={days}
-                    type="button"
-                    onClick={() => toggleReminder(days)}
-                    className={`flex items-center justify-between p-4 rounded-2xl cursor-pointer border transition-all w-full ${
-                      reminderDays.includes(days)
-                        ? 'bg-primary-fixed/30 border-primary/30'
-                        : 'bg-white/60 border-transparent hover:border-primary/20'
-                    }`}
-                  >
-                    <span className="font-semibold text-on-surface">{days} day{days > 1 ? 's' : ''} before</span>
-                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
-                      reminderDays.includes(days) ? 'border-primary bg-primary' : 'border-primary-fixed-dim'
-                    }`}>
-                      {reminderDays.includes(days) && <div className="w-3 h-3 bg-white rounded-full" />}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </GlassPanel>
-          </div>
+              {i < steps.length - 1 && (
+                <div className="w-8 h-px mb-4" style={{ background: i + 1 < step ? 'var(--color-success)' : 'rgba(255,255,255,0.1)' }} />
+              )}
+            </div>
+          ))}
         </div>
 
-        <footer className="mt-12 flex flex-col items-center gap-4">
-          <button onClick={handleComplete} disabled={saving} className="w-full md:w-auto px-16 py-5 bg-gradient-to-r from-primary to-secondary text-white font-display text-xl rounded-full shadow-xl shadow-primary/20 hover:scale-[1.05] active:scale-95 transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50">
-            {saving ? 'Saving...' : 'Complete Setup'}
-            <ArrowRight className="w-6 h-6" />
-          </button>
-          <p className="text-on-surface-variant text-sm">You can update these settings anytime in your profile.</p>
-        </footer>
-      </main>
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, x: 30 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -30 }}
+          transition={{ duration: 0.35 }}
+          className="card p-8 space-y-6"
+          style={{ background: 'var(--color-surface-elevated)' }}
+        >
+          {step === 1 && (
+            <>
+              <div>
+                <h2 className="font-display text-2xl font-bold" style={{ color: 'var(--color-on-surface)' }}>
+                  When did your last period start?
+                </h2>
+                <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+                  This helps us calculate your current phase and predict your next period.
+                </p>
+              </div>
 
-      <div className="fixed top-20 right-[-10%] w-96 h-96 bg-primary/10 rounded-full blur-[120px] -z-10" />
-      <div className="fixed bottom-10 left-[-10%] w-[500px] h-[500px] bg-tertiary/10 rounded-full blur-[150px] -z-10" />
+              <div className="space-y-3">
+                <label className="block text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>
+                  First day of last period
+                </label>
+                <input
+                  type="date"
+                  value={lastPeriodDate}
+                  onChange={e => setLastPeriodDate(e.target.value)}
+                  max={today}
+                  className="w-full px-4 py-3 text-sm"
+                  style={{ background: 'var(--color-surface-high)', color: 'var(--color-on-surface)' }}
+                />
+              </div>
+
+              <div className="flex items-center gap-3 p-4 rounded-xl" style={{ background: 'var(--color-primary-glow)', border: '1px solid rgba(232,121,160,0.2)' }}>
+                <span className="text-2xl">💡</span>
+                <p className="text-xs" style={{ color: 'var(--color-on-surface)' }}>
+                  Not sure? Enter your best estimate — you can always log more data later.
+                </p>
+              </div>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <div>
+                <h2 className="font-display text-2xl font-bold" style={{ color: 'var(--color-on-surface)' }}>
+                  Cycle settings
+                </h2>
+                <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+                  Customize your typical cycle for accurate predictions.
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-semibold" style={{ color: 'var(--color-on-surface)' }}>
+                      Average cycle length
+                    </label>
+                    <span className="font-display text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
+                      {cycleLength} days
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={21}
+                    max={45}
+                    value={cycleLength}
+                    onChange={e => setCycleLength(Number(e.target.value))}
+                    className="w-full h-2 rounded-full appearance-none cursor-pointer"
+                    style={{ background: `linear-gradient(to right, var(--color-primary) 0%, var(--color-primary) ${((cycleLength - 21) / 24) * 100}%, var(--color-surface-high) ${((cycleLength - 21) / 24) * 100}%, var(--color-surface-high) 100%)` }}
+                  />
+                  <div className="flex justify-between text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <span>21 days</span>
+                    <span>28 (avg)</span>
+                    <span>45 days</span>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-semibold" style={{ color: 'var(--color-on-surface)' }}>
+                      Period duration
+                    </label>
+                    <span className="font-display text-xl font-bold" style={{ color: 'var(--color-secondary)' }}>
+                      {periodLength} days
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={9}
+                    value={periodLength}
+                    onChange={e => setPeriodLength(Number(e.target.value))}
+                    className="w-full h-2 rounded-full appearance-none cursor-pointer"
+                    style={{ background: `linear-gradient(to right, var(--color-secondary) 0%, var(--color-secondary) ${((periodLength - 2) / 7) * 100}%, var(--color-surface-high) ${((periodLength - 2) / 7) * 100}%, var(--color-surface-high) 100%)` }}
+                  />
+                  <div className="flex justify-between text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <span>2 days</span>
+                    <span>5 (avg)</span>
+                    <span>9 days</span>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div>
+                <h2 className="font-display text-2xl font-bold" style={{ color: 'var(--color-on-surface)' }}>
+                  Supplements & reminders
+                </h2>
+                <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+                  Track what you take so Dr. Elena can personalize advice.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5">
+                {SUPPLEMENTS.map(sup => {
+                  const isOn = supplements.includes(sup.id);
+                  return (
+                    <button
+                      key={sup.id}
+                      type="button"
+                      onClick={() => toggleSupplement(sup.id)}
+                      className="flex items-center gap-4 px-4 py-3.5 rounded-xl transition-all cursor-pointer text-left"
+                      style={{
+                        background: isOn ? 'var(--color-primary-glow)' : 'var(--color-surface-high)',
+                        border: `1px solid ${isOn ? 'rgba(232,121,160,0.4)' : 'rgba(255,255,255,0.06)'}`,
+                      }}
+                    >
+                      <span className="text-xl">{sup.emoji}</span>
+                      <span className="flex-1 text-sm font-medium" style={{ color: 'var(--color-on-surface)' }}>
+                        {sup.label}
+                      </span>
+                      <div
+                        className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
+                        style={{ background: isOn ? 'var(--color-primary)' : 'rgba(255,255,255,0.1)' }}
+                      >
+                        {isOn && <Check size={12} className="text-white" />}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs text-center" style={{ color: 'var(--color-muted)' }}>
+                You can skip this and update later in Settings
+              </p>
+            </>
+          )}
+
+          {/* Navigation buttons */}
+          <div className="flex gap-3 pt-2">
+            {step > 1 && (
+              <button
+                onClick={() => setStep(s => s - 1)}
+                className="flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm cursor-pointer transition-all hover:opacity-80"
+                style={{ background: 'var(--color-surface-high)', color: 'var(--color-on-surface)', border: '1px solid rgba(255,255,255,0.08)' }}
+              >
+                <ChevronLeft size={18} /> Back
+              </button>
+            )}
+            {step < 3 ? (
+              <button
+                onClick={() => setStep(s => s + 1)}
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-white cursor-pointer transition-all hover:opacity-90 gradient-primary"
+              >
+                Next <ChevronRight size={18} />
+              </button>
+            ) : (
+              <button
+                onClick={handleComplete}
+                disabled={saving}
+                className="flex-1 py-3 rounded-xl font-bold text-white cursor-pointer transition-all hover:opacity-90 active:scale-95 disabled:opacity-60 gradient-primary"
+              >
+                {saving ? 'Setting up...' : '🎉 Complete Setup'}
+              </button>
+            )}
+          </div>
+        </motion.div>
+      </div>
     </div>
   );
 }

@@ -1,364 +1,305 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { GlassPanel } from '@/src/components/GlassPanel';
-import { api, CycleSymptoms } from '@/src/api/client';
-import { 
-  CalendarDays, Droplets, X, Heart, Brain, Moon, 
-  Smile, Sparkles, Coffee, ShieldAlert 
-} from 'lucide-react';
+import { api, CycleLog } from '@/src/api/client';
+import { SymptomGrid } from '@/src/components/SymptomGrid';
+import { Check, ChevronLeft } from 'lucide-react';
 
 interface LogPeriodViewProps {
-  onDone: () => void;
+  onDone?: () => void;
 }
 
-const moodOptions = [
-  'Calm', 'Happy', 'Focused', 'Energetic', 
-  'Sensitive', 'Sad', 'Tired', 'Irritable', 
-  'Anxious', 'Emotional Rollercoaster'
+const FLOW_OPTIONS = [
+  { id: 'spotting', label: 'Spotting', color: '#fda4af', dot: '·' },
+  { id: 'light', label: 'Light', color: '#f9a8d4', dot: '•' },
+  { id: 'medium', label: 'Medium', color: '#e879a0', dot: '●' },
+  { id: 'heavy', label: 'Heavy', color: '#be185d', dot: '●' },
+  { id: 'super-heavy', label: 'Super Heavy', color: '#9f1239', dot: '◉' },
 ];
 
-const dischargeOptions = [
-  { value: 'dry', label: 'Dry (Non-fertile)' },
-  { value: 'sticky', label: 'Sticky (Post-period)' },
-  { value: 'creamy', label: 'Creamy (Approaching fertile)' },
-  { value: 'watery', label: 'Watery (Highly fertile)' },
-  { value: 'egg-white', label: 'Egg-white (Peak Ovulation fertile)' }
+const DISCHARGE_OPTIONS = [
+  { id: 'none', label: 'None', emoji: '🌸' },
+  { id: 'dry', label: 'Dry', emoji: '🏜️' },
+  { id: 'sticky', label: 'Sticky', emoji: '🍯' },
+  { id: 'creamy', label: 'Creamy', emoji: '🥛' },
+  { id: 'watery', label: 'Watery', emoji: '💧' },
+  { id: 'egg-white', label: 'Egg White', emoji: '🥚' },
 ];
 
-export function LogPeriodView({ onDone }: LogPeriodViewProps) {
-  // Use correct local date timezone formatting out of the box
-  const getLocalDateString = () => {
-    const d = new Date();
-    const offset = d.getTimezoneOffset();
-    const localDate = new Date(d.getTime() - (offset * 60 * 1000));
-    return localDate.toISOString().slice(0, 10);
-  };
+const MOOD_OPTIONS = [
+  { emoji: '😊', label: 'Happy' },
+  { emoji: '😌', label: 'Calm' },
+  { emoji: '😎', label: 'Confident' },
+  { emoji: '🥰', label: 'Loved' },
+  { emoji: '😔', label: 'Sad' },
+  { emoji: '😢', label: 'Crying' },
+  { emoji: '😤', label: 'Irritable' },
+  { emoji: '😰', label: 'Anxious' },
+  { emoji: '😣', label: 'In Pain' },
+  { emoji: '😴', label: 'Tired' },
+  { emoji: '🤢', label: 'Nauseous' },
+  { emoji: '🥺', label: 'Sensitive' },
+];
 
-  const [startDate, setStartDate] = useState(getLocalDateString());
-  const [endDate, setEndDate] = useState('');
-  const [flow, setFlow] = useState<'light' | 'medium' | 'heavy'>('medium');
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [showSymptoms, setShowSymptoms] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
-  // Extended symptoms specifically designed for female cycle wellness
-  const [symptoms, setSymptoms] = useState<CycleSymptoms & {
-    discharge?: string;
-    tookMagnesium?: boolean;
-    usedHeatWrap?: boolean;
-    drankHerbalTea?: boolean;
-  }>({
-    cramps: 0,
-    mood: '',
-    energy: 0,
-    headache: 0,
-    bloating: false,
-    breastTenderness: false,
-    acne: false,
-    cravings: false,
-    sleepQuality: 0,
-    discharge: '',
-    tookMagnesium: false,
-    usedHeatWrap: false,
-    drankHerbalTea: false,
-  });
-
-  const handleSave = async () => {
-    setErrorMsg('');
-    setSaving(true);
-
-    if (!startDate) {
-      setErrorMsg('Please select a cycle start date.');
-      setSaving(false);
-      return;
-    }
-
-    try {
-      // Validate that end date isn't before start date
-      if (endDate && new Date(endDate) < new Date(startDate)) {
-        setErrorMsg('End date cannot be earlier than start date.');
-        setSaving(false);
-        return;
-      }
-
-      const symptomData = {
-        ...symptoms,
-        // Save daily water/heat wrap/magnesium logs locally for self-care tracker
-      };
-
-      // Save self-care actions immediately to local storage for the dashboard tracker
-      if (symptoms.usedHeatWrap) localStorage.setItem('_cycleflow_heat_wrap', 'true');
-      if (symptoms.tookMagnesium) localStorage.setItem('_cycleflow_magnesium', 'true');
-      if (symptoms.drankHerbalTea) localStorage.setItem('_cycleflow_herbal_tea', 'true');
-
-      await api.addCycle({ 
-        startDate, 
-        flow, 
-        endDate: endDate || undefined, 
-        notes: notes || undefined, 
-        symptoms: symptomData as CycleSymptoms 
-      });
-      
-      onDone();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to save cycle log. Please try again.');
-      setSaving(false);
-    }
-  };
-
+function Toast({ message, onClose }: { message: string; onClose: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onClose, 3000);
+    return () => clearTimeout(t);
+  }, [onClose]);
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 40 }}
       animate={{ opacity: 1, y: 0 }}
-      className="w-full max-w-xl mx-auto"
+      exit={{ opacity: 0, y: 40 }}
+      className="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 px-5 py-3 rounded-2xl shadow-xl"
+      style={{ background: 'var(--color-success)', color: '#0d0a18', fontWeight: 600, minWidth: 200 }}
     >
-      <div className="relative">
-        <button 
-          onClick={onDone} 
-          className="absolute -top-2 -right-2 w-10 h-10 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high transition-colors cursor-pointer z-10"
-        >
-          <X size={20} className="text-on-surface-variant" />
-        </button>
-
-        <GlassPanel className="p-6 md:p-8 border-t-4 border-t-primary/70 bg-white/95">
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary">
-              <Droplets size={24} fill="currentColor" />
-            </div>
-            <div>
-              <h2 className="font-display text-2xl text-on-surface font-bold">Log Your Flow & Symptoms</h2>
-              <p className="text-sm text-on-surface-variant">Empathetic parameters for high-fidelity cycle insights.</p>
-            </div>
-          </div>
-
-          {errorMsg && (
-            <div className="mb-5 p-4 bg-error/10 border border-error/20 text-error text-xs rounded-xl flex items-center gap-2.5">
-              <ShieldAlert size={16} className="shrink-0" />
-              <span className="font-bold">{errorMsg}</span>
-            </div>
-          )}
-
-          <div className="space-y-5 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
-            {/* Dates Row */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="flex items-center gap-2 font-semibold text-on-surface text-sm mb-2">
-                  <CalendarDays size={16} className="text-primary" /> Start Date
-                </label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={e => setStartDate(e.target.value)}
-                  className="w-full bg-surface-container-low border-none rounded-xl py-3 px-4 soft-inset text-on-surface outline-hidden cursor-pointer text-sm"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 font-semibold text-on-surface text-sm mb-2">
-                  <CalendarDays size={16} className="text-primary" /> End Date <span className="text-on-surface-variant font-normal text-xs">(optional)</span>
-                </label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={e => setEndDate(e.target.value)}
-                  className="w-full bg-surface-container-low border-none rounded-xl py-3 px-4 soft-inset text-on-surface outline-hidden cursor-pointer text-sm"
-                />
-              </div>
-            </div>
-
-            {/* Flow selector */}
-            <div>
-              <label className="flex items-center gap-2 font-semibold text-on-surface text-sm mb-2">
-                <Droplets size={16} className="text-primary" /> Menstrual Flow Intensity
-              </label>
-              <div className="flex gap-2">
-                {(['light', 'medium', 'heavy'] as const).map(f => (
-                  <button
-                    key={f}
-                    onClick={() => setFlow(f)}
-                    className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer capitalize ${
-                      flow === f
-                        ? 'bg-primary text-white shadow-md shadow-primary/20'
-                        : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
-                    }`}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Symptoms Accordion */}
-            {showSymptoms && (
-              <div className="space-y-4 p-4 bg-primary-container/10 border border-primary-container/20 rounded-2xl">
-                {/* Cramps Slider */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-xs font-bold text-on-surface flex items-center gap-1.5"><Heart size={14} className="text-primary fill-primary" /> Cramp Severity</label>
-                    <span className="text-xs font-black text-primary">{symptoms.cramps ? `${symptoms.cramps}/5` : 'None'}</span>
-                  </div>
-                  <div className="flex gap-1">
-                    {[0, 1, 2, 3, 4, 5].map(n => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setSymptoms({ ...symptoms, cramps: n })}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                          symptoms.cramps === n ? 'bg-primary text-white' : 'bg-surface-container-low text-on-surface-variant'
-                        }`}
-                      >
-                        {n === 0 ? 'Off' : n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Energy Slider */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-xs font-bold text-on-surface flex items-center gap-1.5"><Sparkles size={14} className="text-secondary" /> Energy Levels</label>
-                    <span className="text-xs font-black text-secondary">{symptoms.energy ? `${symptoms.energy}/5` : 'Unrated'}</span>
-                  </div>
-                  <div className="flex gap-1">
-                    {[1, 2, 3, 4, 5].map(n => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setSymptoms({ ...symptoms, energy: n })}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          symptoms.energy === n ? 'bg-secondary text-white' : 'bg-surface-container-low text-on-surface-variant'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Vaginal Discharge consistency tracker */}
-                <div>
-                  <label className="text-xs font-bold text-on-surface mb-2 block flex items-center gap-1.5">
-                    <Droplets size={14} className="text-tertiary" /> Cervical Mucus / Discharge
-                  </label>
-                  <select
-                    value={symptoms.discharge}
-                    onChange={e => setSymptoms({ ...symptoms, discharge: e.target.value })}
-                    className="w-full bg-white border border-outline-variant/30 rounded-xl py-2 px-3 text-xs text-on-surface outline-hidden cursor-pointer"
-                  >
-                    <option value="">Choose consistency...</option>
-                    {dischargeOptions.map(opt => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Mood chips */}
-                <div>
-                  <label className="text-xs font-bold text-on-surface mb-2 block flex items-center gap-1.5"><Smile size={14} className="text-tertiary" /> Predominant Mood State</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {moodOptions.map(m => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setSymptoms({ ...symptoms, mood: symptoms.mood === m ? '' : m })}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                          symptoms.mood === m ? 'bg-tertiary text-white font-bold' : 'bg-white border border-outline-variant/20 text-on-surface-variant hover:bg-surface-container'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Standard physical symptoms checkboxes */}
-                <div>
-                  <label className="text-xs font-bold text-on-surface mb-2 block">Physical Indicators</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { key: 'bloating', label: 'Bloating' },
-                      { key: 'breastTenderness', label: 'Breast Tenderness' },
-                      { key: 'acne', label: 'Acne Breakout' },
-                      { key: 'cravings', label: 'Food Cravings' },
-                    ].map(({ key, label }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setSymptoms({ ...symptoms, [key]: !symptoms[key as keyof CycleSymptoms] })}
-                        className={`p-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border flex items-center justify-center gap-1.5 ${
-                          symptoms[key as keyof CycleSymptoms]
-                            ? 'bg-primary-fixed text-primary border-primary font-bold'
-                            : 'bg-white text-on-surface-variant border-outline-variant/10 hover:border-primary/20'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Female Active Self-Care remedies logging */}
-                <div>
-                  <label className="text-xs font-bold text-on-surface mb-2 block flex items-center gap-1.5">
-                    <Coffee size={14} className="text-primary" /> Active Self-Care Remedies Taken
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { key: 'tookMagnesium', label: 'Magnesium' },
-                      { key: 'usedHeatWrap', label: 'Heat Wrap' },
-                      { key: 'drankHerbalTea', label: 'Herbal Tea' },
-                    ].map(({ key, label }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setSymptoms({ ...symptoms, [key]: !symptoms[key as keyof typeof symptoms] })}
-                        className={`py-2 px-1 rounded-xl text-[10px] font-bold tracking-tight transition-all cursor-pointer border ${
-                          symptoms[key as keyof typeof symptoms]
-                            ? 'bg-secondary-fixed text-secondary border-secondary font-black'
-                            : 'bg-white text-on-surface-variant border-outline-variant/10 hover:border-secondary/20'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="font-semibold text-on-surface text-sm mb-2 block">Personal Reflections / Notes</label>
-              <textarea
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                placeholder="How are you taking care of yourself today?"
-                rows={2}
-                className="w-full bg-surface-container-low border-none rounded-xl py-3 px-4 soft-inset text-on-surface outline-hidden resize-none text-sm"
-              />
-            </div>
-
-            <div className="flex gap-3 pt-2">
-              <button
-                type="button"
-                onClick={onDone}
-                className="flex-1 py-3.5 rounded-xl border border-outline-variant text-on-surface-variant font-bold text-sm hover:bg-surface-container transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-                className="flex-1 py-3.5 bg-primary text-white rounded-xl font-bold text-sm shadow-md shadow-primary/20 hover:brightness-110 transition-all cursor-pointer disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save Log'}
-              </button>
-            </div>
-          </div>
-        </GlassPanel>
-      </div>
+      <Check size={18} />
+      {message}
     </motion.div>
+  );
+}
+
+export function LogPeriodView({ onDone }: LogPeriodViewProps) {
+  const [date, setDate] = useState(todayStr());
+  const [isPeriodDay, setIsPeriodDay] = useState(true);
+  const [flow, setFlow] = useState<string>('medium');
+  const [symptoms, setSymptoms] = useState<string[]>([]);
+  const [bbt, setBbt] = useState('');
+  const [discharge, setDischarge] = useState('');
+  const [mood, setMood] = useState('');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState('');
+
+  // Pre-fill existing log for selected date
+  useEffect(() => {
+    (async () => {
+      const cycles = await api.getCycles();
+      const existing = cycles.find(c => c.date === date);
+      if (existing) {
+        setIsPeriodDay(existing.isPeriodDay !== false);
+        setFlow(existing.flow || 'medium');
+        setSymptoms(existing.symptoms || []);
+        if (existing.bbt) setBbt(String(existing.bbt));
+        setDischarge(existing.discharge || '');
+        setMood(existing.mood || '');
+        setNotes(existing.notes || '');
+      }
+    })();
+  }, [date]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const cycles = await api.getCycles();
+      const existing = cycles.find(c => c.date === date);
+      const payload: Partial<CycleLog> = {
+        date,
+        startDate: date,
+        flow: flow as CycleLog['flow'],
+        symptoms,
+        bbt: bbt ? parseFloat(bbt) : undefined,
+        discharge: discharge || undefined,
+        mood: mood || undefined,
+        notes: notes || undefined,
+        isPeriodDay,
+      };
+
+      if (existing) {
+        await api.updateCycle(existing.id, payload);
+      } else {
+        await api.addCycle(payload);
+      }
+      setToast('Entry saved! 🌸');
+      setTimeout(() => {
+        if (onDone) onDone();
+      }, 2000);
+    } catch (e) {
+      setToast('Error saving. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sectionClass = "card p-5 space-y-4";
+  const sectionStyle = { background: 'var(--color-surface-elevated)' };
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-5 pb-10">
+      {toast && <Toast message={toast} onClose={() => setToast('')} />}
+
+      {/* Header */}
+      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3">
+        {onDone && (
+          <button onClick={onDone} className="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style={{ background: 'var(--color-surface-elevated)' }}>
+            <ChevronLeft size={20} style={{ color: 'var(--color-on-surface)' }} />
+          </button>
+        )}
+        <div>
+          <h1 className="font-display text-2xl font-bold" style={{ color: 'var(--color-on-surface)' }}>Log Today</h1>
+          <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Track your cycle and symptoms</p>
+        </div>
+      </motion.div>
+
+      {/* Section 1: Date */}
+      <div className={sectionClass} style={sectionStyle}>
+        <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>📅 Date</h3>
+        <input
+          type="date"
+          value={date}
+          onChange={e => setDate(e.target.value)}
+          max={todayStr()}
+          className="w-full px-4 py-3 text-sm"
+        />
+      </div>
+
+      {/* Section 2: Period Day + Flow */}
+      <div className={sectionClass} style={sectionStyle}>
+        <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>🩸 Is this a period day?</h3>
+        <div className="flex gap-3">
+          {[true, false].map(v => (
+            <button
+              key={String(v)}
+              type="button"
+              onClick={() => setIsPeriodDay(v)}
+              className="flex-1 py-3 rounded-xl text-sm font-semibold cursor-pointer transition-all"
+              style={{
+                background: isPeriodDay === v ? (v ? 'rgba(232,121,160,0.2)' : 'rgba(56,189,248,0.1)') : 'var(--color-surface-high)',
+                color: isPeriodDay === v ? (v ? 'var(--color-primary)' : 'var(--color-tertiary)') : 'var(--color-muted)',
+                border: `1px solid ${isPeriodDay === v ? (v ? 'rgba(232,121,160,0.4)' : 'rgba(56,189,248,0.3)') : 'rgba(255,255,255,0.06)'}`,
+              }}
+            >
+              {v ? '🩸 Yes' : '✨ No'}
+            </button>
+          ))}
+        </div>
+
+        {isPeriodDay && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-3">
+            <h4 className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>Flow Intensity</h4>
+            <div className="grid grid-cols-5 gap-2">
+              {FLOW_OPTIONS.map(f => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFlow(f.id)}
+                  className="flex flex-col items-center gap-1.5 py-3 rounded-xl cursor-pointer transition-all"
+                  style={{
+                    background: flow === f.id ? `${f.color}20` : 'var(--color-surface-high)',
+                    border: `1px solid ${flow === f.id ? f.color + '60' : 'rgba(255,255,255,0.06)'}`,
+                  }}
+                >
+                  <span className="text-xl font-black" style={{ color: f.color }}>{f.dot}</span>
+                  <span className="text-[10px] font-medium" style={{ color: flow === f.id ? f.color : 'var(--color-muted)' }}>
+                    {f.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </div>
+
+      {/* Section 3: Symptoms */}
+      <div className={sectionClass} style={sectionStyle}>
+        <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>⚡ Symptoms</h3>
+        <SymptomGrid selected={symptoms} onChange={setSymptoms} />
+      </div>
+
+      {/* Section 4: BBT */}
+      <div className={sectionClass} style={sectionStyle}>
+        <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>🌡️ Basal Body Temperature (optional)</h3>
+        <div className="flex items-center gap-3">
+          <input
+            type="number"
+            value={bbt}
+            onChange={e => setBbt(e.target.value)}
+            placeholder="e.g. 36.5"
+            min={35}
+            max={39}
+            step={0.1}
+            className="flex-1 px-4 py-3 text-sm"
+          />
+          <span className="text-sm font-semibold" style={{ color: 'var(--color-muted)' }}>°C</span>
+        </div>
+        <p className="text-xs" style={{ color: 'var(--color-muted)' }}>Measure right after waking, before getting up</p>
+      </div>
+
+      {/* Section 5: Discharge */}
+      <div className={sectionClass} style={sectionStyle}>
+        <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>💧 Discharge Type (optional)</h3>
+        <div className="grid grid-cols-3 gap-2">
+          {DISCHARGE_OPTIONS.map(d => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => setDischarge(discharge === d.id ? '' : d.id)}
+              className="flex flex-col items-center gap-1 py-3 rounded-xl cursor-pointer transition-all"
+              style={{
+                background: discharge === d.id ? 'rgba(56,189,248,0.15)' : 'var(--color-surface-high)',
+                border: `1px solid ${discharge === d.id ? 'rgba(56,189,248,0.4)' : 'rgba(255,255,255,0.06)'}`,
+              }}
+            >
+              <span className="text-lg">{d.emoji}</span>
+              <span className="text-[10px] font-medium" style={{ color: discharge === d.id ? 'var(--color-tertiary)' : 'var(--color-muted)' }}>
+                {d.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Section 6: Mood */}
+      <div className={sectionClass} style={sectionStyle}>
+        <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>💭 Today's Mood</h3>
+        <div className="grid grid-cols-6 gap-2">
+          {MOOD_OPTIONS.map(m => (
+            <button
+              key={m.emoji}
+              type="button"
+              onClick={() => setMood(mood === m.emoji ? '' : m.emoji)}
+              className="flex flex-col items-center gap-1 py-2.5 rounded-xl cursor-pointer transition-all"
+              style={{
+                background: mood === m.emoji ? 'rgba(232,121,160,0.2)' : 'var(--color-surface-high)',
+                border: `1px solid ${mood === m.emoji ? 'rgba(232,121,160,0.5)' : 'rgba(255,255,255,0.06)'}`,
+                transform: mood === m.emoji ? 'scale(1.05)' : 'scale(1)',
+              }}
+              title={m.label}
+            >
+              <span className="text-2xl">{m.emoji}</span>
+              <span className="text-[9px]" style={{ color: 'var(--color-muted)' }}>{m.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Section 7: Notes */}
+      <div className={sectionClass} style={sectionStyle}>
+        <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>📝 Notes (optional)</h3>
+        <textarea
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          placeholder="How are you feeling? Any observations..."
+          rows={4}
+          className="w-full px-4 py-3 text-sm resize-none"
+        />
+      </div>
+
+      {/* Save Button */}
+      <motion.button
+        whileTap={{ scale: 0.97 }}
+        onClick={handleSave}
+        disabled={saving}
+        className="w-full py-4 rounded-2xl font-bold text-white text-base cursor-pointer gradient-primary disabled:opacity-60 transition-all hover:opacity-90"
+        style={{ boxShadow: '0 4px 20px rgba(232,121,160,0.3)' }}
+      >
+        {saving ? 'Saving...' : '💾 Save Entry'}
+      </motion.button>
+    </div>
   );
 }

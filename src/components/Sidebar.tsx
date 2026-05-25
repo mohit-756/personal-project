@@ -1,83 +1,110 @@
+import React from 'react';
 import { motion } from 'motion/react';
-import { LayoutDashboard, History, BarChart3, Settings, Droplets, Plus, Users, Stethoscope } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, PenLine, BarChart3, BookOpen, Stethoscope, Settings, Moon } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
-export type ViewType = 'dashboard' | 'history' | 'insights' | 'doctor' | 'friends' | 'settings';
+export type ViewType = 'dashboard' | 'calendar' | 'log' | 'insights' | 'journal' | 'doctor' | 'settings';
 
 interface SidebarProps {
   currentView: ViewType;
   onViewChange: (view: ViewType) => void;
   user: { id: string; username: string; email: string } | null;
-  onLogPeriod: () => void;
 }
 
-export function Sidebar({ currentView, onViewChange, user, onLogPeriod }: SidebarProps) {
-  const navItems: { id: ViewType; icon: React.ComponentType<{ size?: number }>; label: string }[] = [
-    { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { id: 'history', icon: History, label: 'History' },
-    { id: 'insights', icon: BarChart3, label: 'Insights' },
-    { id: 'doctor', icon: Stethoscope, label: "Doctor's Advice" },
-    { id: 'friends', icon: Users, label: 'Friends' },
-    { id: 'settings', icon: Settings, label: 'Settings' },
-  ];
+const NAV_ITEMS: { id: ViewType; icon: React.ComponentType<{ size?: number; className?: string }>; label: string }[] = [
+  { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { id: 'calendar', icon: CalendarDays, label: 'Calendar' },
+  { id: 'log', icon: PenLine, label: 'Log Today' },
+  { id: 'insights', icon: BarChart3, label: 'Insights' },
+  { id: 'journal', icon: BookOpen, label: 'Journal' },
+  { id: 'doctor', icon: Stethoscope, label: "Doctor's Advice" },
+  { id: 'settings', icon: Settings, label: 'Settings' },
+];
 
+export function Sidebar({ currentView, onViewChange, user }: SidebarProps) {
   return (
-    <aside className="fixed left-0 top-0 h-full w-72 bg-surface/80 backdrop-blur-3xl border-r border-white/20 shadow-xl flex flex-col py-8 hidden md:flex z-50">
-      <div className="px-8 mb-12">
+    <aside
+      className="fixed left-0 top-0 h-full w-72 flex-col py-8 hidden md:flex z-50"
+      style={{
+        background: 'var(--color-surface)',
+        borderRight: '1px solid rgba(255,255,255,0.06)',
+        boxShadow: '4px 0 24px rgba(0,0,0,0.3)',
+      }}
+    >
+      {/* Logo */}
+      <div className="px-8 mb-10">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-white">
-            <Droplets size={24} fill="currentColor" />
+          <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
+            <Moon size={20} className="text-white" fill="currentColor" />
           </div>
           <div>
-            <h1 className="font-display text-2xl text-primary leading-none">CycleFlow</h1>
-            <p className="text-xs text-on-surface-variant font-semibold mt-1 opacity-70">Empathetic tracking</p>
+            <h1 className="font-display text-2xl font-black text-gradient leading-none">CycleFlow</h1>
+            <p className="text-[11px] mt-0.5 font-medium" style={{ color: 'var(--color-muted)' }}>Empathetic tracking</p>
           </div>
         </div>
       </div>
 
-      <nav className="flex-1 px-4 space-y-2">
-        {navItems.map((item) => {
+      {/* Nav */}
+      <nav className="flex-1 px-4 space-y-1">
+        {NAV_ITEMS.map(item => {
           const Icon = item.icon;
           const isActive = currentView === item.id;
+          const isLog = item.id === 'log';
           return (
-            <button
+            <motion.button
               key={item.id}
+              whileTap={{ scale: 0.97 }}
               onClick={() => onViewChange(item.id)}
               className={cn(
-                "w-full flex items-center gap-4 px-6 py-4 rounded-full transition-all group cursor-pointer",
-                isActive
-                  ? "bg-primary-container text-on-primary-container font-bold"
-                  : "text-on-surface-variant hover:bg-secondary-container/50"
+                'w-full flex items-center gap-3.5 px-5 py-3.5 rounded-2xl transition-all cursor-pointer text-left font-medium text-sm',
+                isLog && !isActive && 'mt-2'
               )}
+              style={isActive
+                ? {
+                  background: 'linear-gradient(135deg, rgba(232,121,160,0.2), rgba(168,85,247,0.2))',
+                  color: 'var(--color-primary)',
+                  border: '1px solid rgba(232,121,160,0.3)',
+                  boxShadow: '0 0 20px rgba(232,121,160,0.1)',
+                }
+                : isLog
+                ? {
+                  background: 'linear-gradient(135deg, #e879a0, #a855f7)',
+                  color: 'white',
+                  fontWeight: 700,
+                }
+                : {
+                  color: 'var(--color-muted)',
+                  border: '1px solid transparent',
+                }
+              }
             >
-              <Icon size={22} className={cn(isActive ? "text-primary" : "text-on-surface-variant")} />
-              <span className="font-sans text-base">{item.label}</span>
-            </button>
+              <Icon
+                size={18}
+                className={isActive ? 'text-primary' : isLog ? 'text-white' : ''}
+              />
+              <span>{item.label}</span>
+              {isActive && !isLog && (
+                <div className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: 'var(--color-primary)' }} />
+              )}
+            </motion.button>
           );
         })}
       </nav>
 
-      <div className="mt-auto px-6 space-y-6">
-        <button
-          onClick={onLogPeriod}
-          className="w-full bg-primary text-white rounded-full py-4 font-bold shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
-        >
-          <Plus size={20} />
-          Log Period
-        </button>
-
-        {user && (
-          <div className="flex items-center gap-4 px-2 py-4 border-t border-white/10">
-            <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-lg border-2 border-primary/20">
+      {/* User section */}
+      {user && (
+        <div className="mx-4 p-4 rounded-2xl mt-4" style={{ background: 'var(--color-surface-elevated)', border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center text-white font-display text-lg font-black flex-shrink-0">
               {(user.username?.charAt(0) || '?').toUpperCase()}
             </div>
-            <div>
-              <p className="text-sm font-bold text-on-surface">{user.username}</p>
-              <p className="text-xs text-on-surface-variant font-semibold">CycleFlow</p>
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate" style={{ color: 'var(--color-on-surface)' }}>{user.username}</p>
+              <p className="text-xs truncate" style={{ color: 'var(--color-muted)' }}>{user.email}</p>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </aside>
   );
 }
